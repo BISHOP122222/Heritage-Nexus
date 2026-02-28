@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 210 10% 96%;
+        /* #F5F6F7 */
+        /* #F7F4F1 - Antique Crema */
+        --foreground: 20 15% 15%;
+        /* #2B2420 - Deep Ink */
+
+        --card: 0 0% 100%;
+        --card-foreground: 20 15% 15%;
+
+        --popover: 0 0% 100%;
+        --popover-foreground: 20 15% 15%;
+
+        /* Heritage Browns & Earth Tones */
+        --primary: 15 25% 25%;
+        /* #5D4037 - Deep Coffee */
+        --primary-foreground: 30 20% 97%;
+
+        --secondary: 15 20% 45%;
+        /* #8D6E63 - Warm Earth */
+        --secondary-foreground: 30 20% 97%;
+
+        --muted: 30 10% 90%;
+        --muted-foreground: 20 10% 40%;
+
+        --accent: 35 45% 65%;
+        /* #D4A373 - Sand/Gold */
+        --accent-foreground: 20 15% 15%;
+
+        --destructive: 0 60% 50%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 20 10% 85%;
+        --input: 20 10% 85%;
+        --ring: 15 25% 25%;
+
+        --radius: 1.25rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground font-sans overflow-x-hidden;
+        font-feature-settings: "rlig" 1, "calt" 1;
+    }
+}
+
+/* Custom utility classes for Heritage Nexus */
+@layer utilities {
+    .heritage-gradient {
+        background: linear-gradient(135deg, hsl(15, 25%, 25%) 0%, hsl(15, 20%, 35%) 100%);
+    }
+
+    .glass-effect {
+        backdrop-filter: blur(16px);
+        background: rgba(247, 244, 241, 0.6);
+        border: 1px solid rgba(93, 64, 55, 0.1);
+    }
+
+    .card-hover {
+        @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
+    }
+
+    .shadow-card {
+        box-shadow: 0 0 2px 0 rgba(145, 158, 171, 0.2), 0 12px 24px -4px rgba(145, 158, 171, 0.12);
+    }
+
+    @keyframes glow-green {
+        0% {
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+        }
+
+        70% {
+            box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+        }
+    }
+
+    @keyframes glow-red {
+        0% {
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+        }
+
+        70% {
+            box-shadow: 0 0 0 15px rgba(239, 68, 68, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+        }
+    }
+
+    .animate-glow-green {
+        animation: glow-green 2s infinite;
+    }
+
+    .animate-glow-red {
+        animation: glow-red 1.5s infinite;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+}

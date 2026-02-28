@@ -1,0 +1,212 @@
+// Waste Collection & Recycling Management System Schema
+// Database: SQLite (waste.db)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --------------------------------------
+// User & Role Management
+// --------------------------------------
+// Roles: ADMIN, COLLECTOR, RESIDENT, RECYCLING_OFFICER
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("RESIDENT") // ADMIN, COLLECTOR, RESIDENT, RECYCLING_OFFICER
+  phone     String?
+  address   String?
+  zoneId    String?
+  zone      Zone?    @relation(fields: [zoneId], references: [id])
+  isActive  Boolean  @default(true)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  schedulesAssigned   WasteSchedule[]   @relation("AssignedCollector")
+  collections         Collection[]
+  recyclingRecords    RecyclingRecord[]
+  complaintsSubmitted Complaint[]       @relation("ComplaintSubmitter")
+  complaintsAssigned  Complaint[]       @relation("ComplaintAssignee")
+  activityLogs        ActivityLog[]
+}
+
+// --------------------------------------
+// Location & Community Management
+// --------------------------------------
+model Zone {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  users            User[]
+  collectionPoints CollectionPoint[]
+  schedules        WasteSchedule[]
+  complaints       Complaint[]
+}
+
+model CollectionPoint {
+  id        String   @id @default(uuid())
+  name      String
+  type      String   @default("HOUSEHOLD") // HOUSEHOLD, PUBLIC_BIN, COMMERCIAL, HOSTEL
+  address   String
+  latitude  Float?
+  longitude Float?
+  zoneId    String
+  zone      Zone     @relation(fields: [zoneId], references: [id])
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  collections Collection[]
+}
+
+// --------------------------------------
+// Waste Collection Scheduling
+// --------------------------------------
+model WasteSchedule {
+  id          String   @id @default(uuid())
+  date        DateTime
+  wasteType   String // ORGANIC, PLASTIC, PAPER, METAL, GLASS, GENERAL
+  status      String   @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
+  zoneId      String
+  zone        Zone     @relation(fields: [zoneId], references: [id])
+  collectorId String?
+  collector   User?    @relation("AssignedCollector", fields: [collectorId], references: [id])
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  collections Collection[]
+}
+
+// --------------------------------------
+// Collection Tracking
+// --------------------------------------
+model Collection {
+  id                String          @id @default(uuid())
+  scheduleId        String?
+  schedule          WasteSchedule?  @relation(fields: [scheduleId], references: [id])
+  collectionPointId String
+  collectionPoint   CollectionPoint @relation(fields: [collectionPointId], references: [id])
+  collectorId       String
+  collector         User            @relation(fields: [collectorId], references: [id])
+  status            String          @default("PENDING") // PENDING, COLLECTED, NOT_COLLECTED, PARTIAL
+  wasteType         String // ORGANIC, PLASTIC, PAPER, METAL, GLASS, GENERAL
+  quantity          Float?
+  unit              String          @default("KG") // KG, BAGS, BINS
+  remarks           String?
+  collectedAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([scheduleId, collectionPointId]) // Prevent duplicate submissions
+}
+
+// --------------------------------------
+// Recycling Management
+// --------------------------------------
+model RecyclingCenter {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  address    String?
+  phone      String?
+  email      String?
+  wasteTypes String // Comma-separated: PLASTIC,PAPER,METAL,GLASS
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  recyclingRecords RecyclingRecord[]
+}
+
+model RecyclingRecord {
+  id                String          @id @default(uuid())
+  wasteType         String // PLASTIC, PAPER, METAL, GLASS
+  quantity          Float
+  unit              String          @default("KG") // KG, TONS
+  recyclingCenterId String
+  recyclingCenter   RecyclingCenter @relation(fields: [recyclingCenterId], references: [id])
+  collectorId       String
+  collector         User            @relation(fields: [collectorId], references: [id])
+  notes             String?
+  deliveredAt       DateTime        @default(now())
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+// --------------------------------------
+// Complaints & Incident Reporting
+// --------------------------------------
+model Complaint {
+  id          String  @id @default(uuid())
+  type        String // MISSED_COLLECTION, ILLEGAL_DUMPING, OVERFLOW, SERVICE_QUALITY, OTHER
+  location    String
+  description String
+  imageUrl    String?
+  status      String  @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  priority    String  @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+
+  // Submitter (Resident)
+  submitterId String
+  submitter   User   @relation("ComplaintSubmitter", fields: [submitterId], references: [id])
+
+  // Zone reference
+  zoneId String?
+  zone   Zone?   @relation(fields: [zoneId], references: [id])
+
+  // Assigned Admin/Collector
+  assignedToId String?
+  assignedTo   User?   @relation("ComplaintAssignee", fields: [assignedToId], references: [id])
+
+  resolution String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+// --------------------------------------
+// Activity Logs & Audit Trail
+// --------------------------------------
+model ActivityLog {
+  id         String   @id @default(uuid())
+  action     String // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, STATUS_CHANGE
+  entityType String // USER, ZONE, SCHEDULE, COLLECTION, COMPLAINT, RECYCLING
+  entityId   String?
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  details    String? // JSON string with additional details
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}
+
+// --------------------------------------
+// System Settings
+// --------------------------------------
+model SystemSettings {
+  id           String   @id @default(uuid())
+  businessName String   @default("EcoWaste Management")
+  address      String?
+  phone        String?
+  email        String?
+  logoUrl      String?
+  timezone     String   @default("Africa/Nairobi")
+  currency     String   @default("UGX")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

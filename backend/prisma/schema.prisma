@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tribe {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  history     String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  password    String?
+  totem       String?
+  clans       Clan[]
+  relatives   Relative[]
+}
+
+model Clan {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  tribeId     String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  totem       String?
+  tribe       Tribe      @relation(fields: [tribeId], references: [id])
+  relatives   Relative[]
+
+  @@unique([name, tribeId])
+}
+
+model Relative {
+  id                     String                @id @default(uuid())
+  firstName              String
+  lastName               String
+  otherNames             String?
+  gender                 String?
+  dateOfBirth            DateTime?
+  dateOfDeath            DateTime?
+  isAlive                Boolean               @default(true)
+  tribeId                String?
+  clanId                 String?
+  fatherId               String?
+  motherId               String?
+  phone                  String?
+  email                  String?
+  address                String?
+  occupation             String?
+  bio                    String?
+  imageUrl               String?
+  secondaryImageUrl      String?
+  audioUrl               String?
+  videoUrl               String?
+  totem                  String?
+  isVerified             Boolean               @default(false)
+  userId                 String?               @unique
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  comments               Comment[]             @relation("RelativeComments")
+  events                 EventRelative[]
+  memories               Memory[]
+  partnershipsAsPersonB  Partnership[]         @relation("PersonB")
+  partnershipsAsPersonA  Partnership[]         @relation("PersonA")
+  user                   User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tribe                  Tribe?                @relation(fields: [tribeId], references: [id])
+  clan                   Clan?                 @relation(fields: [clanId], references: [id])
+  father                 Relative?             @relation("FatherToChildren", fields: [fatherId], references: [id])
+  childrenAsFather       Relative[]            @relation("FatherToChildren")
+  mother                 Relative?             @relation("MotherToChildren", fields: [motherId], references: [id])
+  childrenAsMother       Relative[]            @relation("MotherToChildren")
+  verificationRequests   VerificationRequest[] @relation("TargetRelative")
+  requestedVerifications VerificationRequest[] @relation("Requester")
+  aiInsights             AiInsight[]
+
+  @@index([firstName])
+  @@index([lastName])
+  @@index([tribeId])
+  @@index([clanId])
+  @@index([fatherId])
+  @@index([motherId])
+}
+
+model Partnership {
+  id        String    @id @default(uuid())
+  personAId String
+  personBId String
+  type      String    @default("MARRIAGE")
+  startDate DateTime?
+  endDate   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  personB   Relative  @relation("PersonB", fields: [personBId], references: [id], onDelete: Cascade)
+  personA   Relative  @relation("PersonA", fields: [personAId], references: [id], onDelete: Cascade)
+
+  @@unique([personAId, personBId])
+}
+
+model VerificationRequest {
+  id          String   @id @default(uuid())
+  requesterId String
+  targetId    String
+  status      String   @default("PENDING")
+  message     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  target      Relative @relation("TargetRelative", fields: [targetId], references: [id])
+  requester   Relative @relation("Requester", fields: [requesterId], references: [id])
+}
+
+model Event {
+  id          String          @id @default(uuid())
+  title       String
+  type        String
+  date        DateTime
+  location    String?
+  description String?
+  isPublic    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  attendees   EventRelative[]
+
+  @@index([date])
+  @@index([isPublic])
+}
+
+model EventRelative {
+  id         String   @id @default(uuid())
+  eventId    String
+  relativeId String
+  role       String?
+  status     String   @default("INVITED")
+  relative   Relative @relation(fields: [relativeId], references: [id], onDelete: Cascade)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, relativeId])
+}
+
+model Memory {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  imageUrl    String?
+  videoUrl    String?
+  date        DateTime?
+  location    String?
+  relativeId  String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  category    String    @default("PHOTO") // WILL, DEED, LAND_AGREEMENT, VOICE_NOTE, LETTER, PHOTO, VIDEO
+  audioUrl    String?
+  comments    Comment[]
+  relative    Relative  @relation(fields: [relativeId], references: [id], onDelete: Cascade)
+
+  @@index([relativeId])
+}
+
+model Comment {
+  id         String    @id @default(uuid())
+  content    String
+  authorId   String
+  memoryId   String?
+  relativeId String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  relative   Relative? @relation("RelativeComments", fields: [relativeId], references: [id], onDelete: Cascade)
+  memory     Memory?   @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  author     User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                     String         @id @default(uuid())
+  email                  String         @unique
+  password               String
+  name                   String
+  role                   String         @default("USER")
+  phone                  String?
+  address                String?
+  avatarUrl              String?
+  isActive               Boolean        @default(true)
+  relativeId             String?        @unique
+  hasCompletedOnboarding Boolean        @default(false)
+  onboardingStep         Int            @default(0)
+  resetPasswordToken     String?
+  resetPasswordExpires   DateTime?
+  idleTimeoutMinutes     Int            @default(30)
+  logoutOnOffline        Boolean        @default(false)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  comments               Comment[]
+  notifications          Notification[]
+  photos                 Photo[]
+  relative               Relative?
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String   @default("INFO")
+  link      String?
+  isRead    Boolean  @default(false)
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model SystemSettings {
+  id               String   @id @default(uuid())
+  appName          String   @default("Heritage System")
+  organizationName String?
+  contactEmail     String?
+  logoUrl          String?
+  primaryColor     String   @default("#5D4037")
+  secondaryColor   String   @default("#8D6E63")
+  discoveryGoal    Int      @default(500)
+  preservationRate Int      @default(80)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Photo {
+  id           String   @id @default(uuid())
+  title        String?
+  description  String?
+  imageUrl     String
+  uploadedById String
+  relativeIds  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+}
+
+model KnowledgeBase {
+  id        String   @id @default(uuid())
+  question  String   @unique
+  answer    String
+  category  String?  // TRIBE, CLAN, PLATFORM, TRADITION
+  isSystem  Boolean  @default(true)
+  accuracy  Float    @default(1.0)
+  lastVerified DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AiInsight {
+  id          String   @id @default(uuid())
+  type        String   // DEDUCTION, ANALOGY, CORRECTION, PATTERN
+  content     String
+  confidence  Float    @default(0.5)
+  metadata    String?  // JSON string for complex data
+  relativeId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  relative    Relative? @relation(fields: [relativeId], references: [id], onDelete: Cascade)
+}
